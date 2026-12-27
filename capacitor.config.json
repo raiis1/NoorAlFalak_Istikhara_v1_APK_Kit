@@ -1,0 +1,8 @@
+{
+  "appId": "com.ali777.nooralfalak.istikhara",
+  "appName": "نور الفلك للاستخارة",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#110716"
+  }
+}
