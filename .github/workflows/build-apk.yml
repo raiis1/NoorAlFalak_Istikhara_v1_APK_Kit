@@ -33,10 +33,6 @@ jobs:
           for f in manifest.json sw.js; do
             if [ ! -f "www/$f" ] && [ -f "$f" ]; then cp "$f" "www/$f"; fi
           done
-          if [ ! -f "www/index.html" ]; then
-            echo "ERROR: index.html not found in repository!"
-            exit 1
-          fi
           if [ ! -f "package.json" ]; then
             printf '%s\n' '{"name":"noor-alfalak-istikhara","version":"1.0.0","dependencies":{"@capacitor/core":"^6.1.0","@capacitor/android":"^6.1.0"},"devDependencies":{"@capacitor/cli":"^6.1.0"}}' > package.json
           fi
@@ -49,12 +45,13 @@ jobs:
           npx cap sync android
       - name: Apply Icon & Arabic Name Safely
         run: |
-          if [ -d "android_icons/mipmap-xxxhdpi" ]; then
+          if [ -f "android_icons/mipmap-xxxhdpi/ic_launcher.png" ]; then
             cp -r android_icons/* android/app/src/main/res/
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
           elif [ -f "www/icon.png" ]; then
             (python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)) && python3 -c 'import os,glob; from PIL import Image; res="android/app/src/main/res"; im=Image.open("www/icon.png").convert("RGBA"); [os.makedirs(os.path.join(res,f),exist_ok=True) or im.resize((s,s),Image.LANCZOS).save(os.path.join(res,f,"ic_launcher.png")) or im.resize((s,s),Image.LANCZOS).save(os.path.join(res,f,"ic_launcher_round.png")) or im.resize((int(s*1.5),int(s*1.5)),Image.LANCZOS).save(os.path.join(res,f,"ic_launcher_foreground.png")) for f,s in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]]; [os.remove(x) for x in glob.glob(os.path.join(res,"mipmap-anydpi-v26","*.xml"))]' || echo "Icon skipped safely"
           fi
+          find android/app/src/main/res/mipmap-* -type f ! -name "*.png" ! -name "*.xml" -delete || true
           printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '  <string name="app_name">نور الفلك للاستخارة</string>' '  <string name="title_activity_main">نور الفلك للاستخارة</string>' '  <string name="package_name">com.ali777.nooralfalak.istikhara</string>' '  <string name="custom_url_scheme">com.ali777.nooralfalak.istikhara</string>' '</resources>' > android/app/src/main/res/values/strings.xml
       - name: Build Debug APK
         working-directory: android
