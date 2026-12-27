@@ -1,1 +1,49 @@
+name: Build Noor Al-Falak Istikhara APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
 
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Ensure Config Files & Install Capacitor
+        run: |
+          if [ ! -f "package.json" ]; then
+            printf '%s\n' '{"name":"noor-alfalak-istikhara","version":"1.0.0","dependencies":{"@capacitor/core":"^6.1.0","@capacitor/android":"^6.1.0"},"devDependencies":{"@capacitor/cli":"^6.1.0"}}' > package.json
+          fi
+          if [ ! -f "capacitor.config.json" ]; then
+            printf '%s\n' '{"appId":"com.ali777.nooralfalak.istikhara","appName":"نور الفلك للاستخارة","webDir":"www","android":{"backgroundColor":"#110716"}}' > capacitor.config.json
+          fi
+          npm install
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+      - name: Apply Custom Istikhara Icon & Exact Arabic App Name
+        run: |
+          if [ -d "android_icons/mipmap-xxxhdpi" ]; then
+            cp -r android_icons/* android/app/src/main/res/
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          elif [ -f "www/icon.png" ]; then
+            python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+            python3 -c 'import os,glob; from PIL import Image; res="android/app/src/main/res"; im=Image.open("www/icon.png").convert("RGBA"); [os.makedirs(os.path.join(res,f),exist_ok=True) or im.resize((s,s),Image.LANCZOS).save(os.path.join(res,f,"ic_launcher.png")) or im.resize((s,s),Image.LANCZOS).save(os.path.join(res,f,"ic_launcher_round.png")) or im.resize((int(s*1.5),int(s*1.5)),Image.LANCZOS).save(os.path.join(res,f,"ic_launcher_foreground.png")) for f,s in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]]; [os.remove(x) for x in glob.glob(os.path.join(res,"mipmap-anydpi-v26","*.xml"))]'
+          fi
+          printf '%s\n'             '<?xml version="1.0" encoding="utf-8"?>'             '<resources>'             '  <string name="app_name">نور الفلك للاستخارة</string>'             '  <string name="title_activity_main">نور الفلك للاستخارة</string>'             '  <string name="package_name">com.ali777.nooralfalak.istikhara</string>'             '  <string name="custom_url_scheme">com.ali777.nooralfalak.istikhara</string>'             '</resources>' > android/app/src/main/res/values/strings.xml
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk NoorAlFalak_Istikhara_v1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NoorAlFalak-Istikhara-v1-APK
+          path: NoorAlFalak_Istikhara_v1.apk
